@@ -4,7 +4,8 @@
 
 $cwd = (Get-Location).ProviderPath
 $claudeDir = Join-Path $env:USERPROFILE '.claude'
-$dir = Join-Path $claudeDir ('projects\' + ($cwd -replace '[^a-zA-Z0-9]', '-'))
+$folder = $cwd -replace '[^a-zA-Z0-9]', '-'
+$dir = Join-Path $claudeDir ('projects\' + $folder)
 $history = Join-Path $claudeDir 'history.jsonl'
 $ko = (Get-Culture).Name -like 'ko*'  # Windows 지역 형식이 한국어면 한글, 아니면 영어로 표시
 
@@ -14,13 +15,14 @@ if (Test-Path -LiteralPath $dir) {
     Get-ChildItem -LiteralPath $dir -Filter *.jsonl -File | ForEach-Object { $ids[$_.BaseName] = $true }
 }
 
-# 2) history.jsonl 에서 이 폴더 경로의 줄만 골라 세션별 마지막 프롬프트를 얻는다
+# 2) history.jsonl 에서 이 세션들의 줄만 골라 세션별 마지막 프롬프트를 얻는다
 $sessions = @{}
 if ($ids.Count -gt 0 -and (Test-Path -LiteralPath $history)) {
-    $key = '"project":"' + $cwd.Replace('\', '\\') + '"'
-    foreach ($m in Select-String -LiteralPath $history -SimpleMatch -Pattern $key -Encoding UTF8) {
+    foreach ($m in Select-String -LiteralPath $history -SimpleMatch -Pattern @($ids.Keys) -Encoding UTF8) {
         $h = $m.Line | ConvertFrom-Json
-        if ($h.project -ne $cwd -or -not $ids.ContainsKey($h.sessionId)) { continue }
+        if (-not $ids.ContainsKey($h.sessionId)) { continue }
+        # 다른 경로인데 폴더 이름이 같아지는 세션은 뺀다. 다른 폴더에서 옮겨 온 세션(기록된 경로의 폴더 이름이 다름)은 넣는다
+        if ($h.project -ne $cwd -and ($h.project -replace '[^a-zA-Z0-9]', '-') -eq $folder) { continue }
         $s = $sessions[$h.sessionId]
         if ($null -eq $s) {
             $s = [pscustomobject]@{ Id = $h.sessionId; Time = 0; Title = ''; AnyTime = 0; AnyTitle = '' }

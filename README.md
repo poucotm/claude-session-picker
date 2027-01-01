@@ -67,8 +67,9 @@ Session files (jsonl) can grow to tens of MB, so they are never read in full.
 
 1. Builds the project folder name by replacing every non-alphanumeric character in the current path with `-`, and looks in `~\.claude\projects\<folder>`.
 2. Collects session IDs from the **file names** `<sessionId>.jsonl` in that folder.
-3. Reads only the lines in `~\.claude\history.jsonl` whose `"project"` equals the current path, to get each session's last prompt and time.
-   Because the folder-name encoding is lossy (`\`, spaces and `-` all become `-`), different paths can share a folder; this step keeps only sessions whose path matches exactly.
+3. Reads only the lines in `~\.claude\history.jsonl` for those session IDs, to get each session's last prompt and time.
+   Because the folder-name encoding is lossy (`\`, spaces and `-` all become `-`), different paths can share a folder; a session recorded under a different path that encodes to the same folder name is skipped.
+   A session recorded under a path that encodes to a different folder name was moved here from elsewhere, so it is kept.
    `exit` and `/command` entries are ignored for the title and time.
 4. Reads only the **last 64 KB** of each session jsonl to get the title (`/rename` name, else the auto-generated title) and the git branch. Falls back to the last prompt if there is no title.
 
